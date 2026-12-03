@@ -24,6 +24,12 @@
 # misc
 .DS_Store
 *.pem
+~$*.pptx
+~$*.docx
+~$*.xlsx
+
+# local notes (credentials / scratch)
+/mynotes/
 
 # debug
 npm-debug.log*
