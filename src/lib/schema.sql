@@ -674,3 +674,25 @@ CREATE TABLE IF NOT EXISTS rfx_bid_requests (
   response TEXT, responded_at TEXT, response_attachment_id INTEGER REFERENCES attachments(id) ON DELETE SET NULL, status TEXT NOT NULL DEFAULT 'open' -- open | answered | expired
 );
 CREATE INDEX IF NOT EXISTS idx_rfx_breq ON rfx_bid_requests(bid_id, status);
+
+-- AI MCP (AI_MCP_SPEC.md, SCHEMA_VERSION 11): admin-generated access keys that let Claude act as one user, and the audit of every tool call.
+CREATE TABLE IF NOT EXISTS api_keys (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  mode TEXT NOT NULL DEFAULT 'full' CHECK (mode IN ('read','full')),
+  key_prefix TEXT NOT NULL,
+  key_hash TEXT NOT NULL UNIQUE,
+  default_entity_id INTEGER REFERENCES entities(id),
+  expires_at TEXT,
+  last_used_at TEXT, last_used_ip TEXT, use_count INTEGER NOT NULL DEFAULT 0,
+  revoked_at TEXT, revoked_by INTEGER,
+  created_by INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id);
+CREATE TABLE IF NOT EXISTS api_key_calls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, api_key_id INTEGER NOT NULL REFERENCES api_keys(id),
+  tool TEXT NOT NULL, args_json TEXT, ok INTEGER NOT NULL, error TEXT, duration_ms INTEGER,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_api_key_calls_key ON api_key_calls(api_key_id, id);

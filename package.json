@@ -9,6 +9,7 @@
     "lint": "eslint",
     "seed": "tsx src/lib/seed.ts",
     "check:demo": "tsx scripts/check-demo-coverage.ts",
+    "check:ai": "tsx scripts/check-ai-catalog.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

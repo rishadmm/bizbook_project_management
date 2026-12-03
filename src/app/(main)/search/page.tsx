@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getDb } from "@/lib/db";
+import { globalSearch } from "@/lib/search";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardSection } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -10,11 +10,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   await requirePage();
   const entity = await getActiveEntity();
   const q = ((await searchParams).q ?? "").trim();
-  const like = `%${q}%`;
-  const db = getDb();
-  const tenders = q ? db.prepare("SELECT id, code, title, status FROM tenders WHERE entity_id = ? AND (code LIKE ? OR title LIKE ?) ORDER BY id DESC LIMIT 20").all(entity.id, like, like) as { id: number; code: string; title: string; status: string }[] : [];
-  const projects = q ? db.prepare("SELECT id, code, name, status FROM projects WHERE entity_id = ? AND (code LIKE ? OR name LIKE ?) ORDER BY id DESC LIMIT 20").all(entity.id, like, like) as { id: number; code: string; name: string; status: string }[] : [];
-  const subs = q ? db.prepare("SELECT id, code, name, trade, status FROM subcontractors WHERE entity_id = ? AND (code LIKE ? OR name LIKE ? OR trade LIKE ?) ORDER BY name LIMIT 20").all(entity.id, like, like, like) as { id: number; code: string | null; name: string; trade: string | null; status: string }[] : [];
+  const { tenders, projects, subcontractors: subs } = globalSearch(entity.id, q);
   const total = tenders.length + projects.length + subs.length;
   const Row = ({ href, code, name, badge }: { href: string; code?: string | null; name: string; badge: React.ReactNode }) => (
     <li><Link href={href} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50"><span className="text-sm"><span className="mr-2 font-mono text-xs text-slate-500">{code}</span>{name}</span>{badge}</Link></li>

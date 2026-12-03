@@ -8,6 +8,7 @@ import { MODULES, MODULE_KEYS, hasPermission, type ModuleKey, type PermissionMap
 import type { User } from "./types";
 import { allowedEntityIds, getEntityById, listEntities, defaultEntity, type Entity } from "./entities";
 import { setRequestCurrency } from "./request-context";
+import { apiActor, type ApiActor } from "./api-actor";
 
 /** Cookie holding the code of the country the user works in (top-bar switcher). Validated against user_entities on every request. */
 export const ENTITY_COOKIE = "bbp_entity";
@@ -81,8 +82,24 @@ export function pickActiveEntity(user: AuthUser, cookieCode: string | undefined)
   return { entity: fromCookie ?? def ?? entities[0] ?? getEntityById(user.entityIds[0]) ?? defaultEntity(), entities };
 }
 
-/** Current valid session (token hash, expiry, user status). Cached per request. */
-export const getSession = cache(async (): Promise<AuthSession | null> => {
+/** Session of an AI MCP key (lib/api-actor.ts): the key's user, in the actor's active country. No cookies, no session row (sessionId -1). */
+function actorSession(a: ApiActor): AuthSession | null {
+  const user = loadAuthUser(a.userId);
+  if (!user || user.status === "disabled" || user.status === "locked" || user.must_change_password) return null;
+  const { entity, entities } = pickActiveEntity(user, undefined);
+  const chosen = entities.find((e) => e.id === a.entityId) ?? entity;
+  setRequestCurrency(chosen.currency);
+  return { user, sessionId: -1, entity: chosen, entities };
+}
+
+/** Current valid session: the AI MCP actor when a tool is running (checked first), else the cookie session (token hash, expiry, user status; cached per request). */
+export async function getSession(): Promise<AuthSession | null> {
+  const actor = apiActor.getStore();
+  if (actor) return actorSession(actor);
+  return cookieSession();
+}
+
+const cookieSession = cache(async (): Promise<AuthSession | null> => {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -151,6 +168,8 @@ export function canMap<A extends string>(user: AuthUser, module: ModuleKey, acti
 }
 
 export async function requestMeta(): Promise<{ ip: string | null; userAgent: string | null }> {
+  const actor = apiActor.getStore();
+  if (actor) return { ip: actor.ip ?? null, userAgent: `ai-mcp${actor.keyName ? `: ${actor.keyName}` : ""}` };
   const h = await headers();
   return { ip: h.get("x-forwarded-for")?.split(",")[0].trim() || h.get("x-real-ip") || null, userAgent: h.get("user-agent") };
 }

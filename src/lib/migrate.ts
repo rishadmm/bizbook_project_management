@@ -81,6 +81,7 @@ export function migrate(db: DB): void {
   migrateClientPortal(db, haveRoles);
   migrateProcurement(db, haveRoles);
   migrateTendering(db);
+  migrateAiAccess(db, haveRoles);
 
   // One-time backfill: every role that can view projects also gets the Live Ops Map (guarded by a settings flag so a later manual revoke sticks).
   const flag = db.prepare("SELECT value FROM settings WHERE key = 'migr_ops_map_view'").get();
@@ -361,4 +362,27 @@ export function migrateTendering(db: DB): void {
     if (om && (db.prepare("SELECT COUNT(*) c FROM approval_workflows WHERE entity_id = ?").get(om.id) as { c: number }).c > 0) installRfxWorkflows(db, 0.1, om.id);
     db.prepare("INSERT OR IGNORE INTO settings(key, value) VALUES ('migr_rfx_workflows', '1')").run();
   }
+}
+
+/* ------------------------------------------------------------------ AI MCP (AI_MCP_SPEC.md, SCHEMA_VERSION 11) */
+
+/**
+ * Idempotent: the api_keys / api_key_calls tables (also in schema.sql, repeated here so a database upgraded by a stale schema still gets them) and a one-time
+ * grant of the new `ai_access` module (view + manage) to the Administrator role. Nobody else gets it; super admins always have every permission.
+ */
+export function migrateAiAccess(db: DB, haveRoles: boolean): void {
+  db.exec(`CREATE TABLE IF NOT EXISTS api_keys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id),
+    mode TEXT NOT NULL DEFAULT 'full' CHECK (mode IN ('read','full')), key_prefix TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE,
+    default_entity_id INTEGER REFERENCES entities(id), expires_at TEXT, last_used_at TEXT, last_used_ip TEXT, use_count INTEGER NOT NULL DEFAULT 0,
+    revoked_at TEXT, revoked_by INTEGER, created_by INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+  CREATE TABLE IF NOT EXISTS api_key_calls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, api_key_id INTEGER NOT NULL REFERENCES api_keys(id), tool TEXT NOT NULL, args_json TEXT, ok INTEGER NOT NULL, error TEXT,
+    duration_ms INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
+  if (!haveRoles || settingOf(db, "migr_ai_access_perm")) return;
+  db.transaction(() => {
+    const ins = db.prepare("INSERT OR IGNORE INTO role_permissions(role_id, module, action) SELECT id, 'ai_access', ? FROM roles WHERE code = 'admin'");
+    ins.run("view"); ins.run("manage");
+    db.prepare("INSERT OR IGNORE INTO settings(key, value) VALUES ('migr_ai_access_perm', '1')").run();
+  })();
 }

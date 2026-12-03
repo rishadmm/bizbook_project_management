@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CheckSquare, ExternalLink, FileText, FolderKanban, Gavel, GitBranch, HardHat, Mail, LayoutDashboard, type LucideIcon, Radar, Receipt, ScrollText, Settings, ShieldCheck, TrendingDown, UserCog, Users,
+  CheckSquare, ExternalLink, FileText, FolderKanban, Gavel, GitBranch, HardHat, Mail, LayoutDashboard, type LucideIcon, Radar, Receipt, ScrollText, Settings, ShieldCheck, Sparkles, TrendingDown, UserCog, Users,
 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { NAV_ITEMS, type ModuleKey, type NavItem } from "@/lib/permissions";
@@ -13,7 +13,7 @@ const ICONS: Partial<Record<ModuleKey, LucideIcon>> = {
 };
 
 /** Entries that share a module with another entry get their own icon. */
-const HREF_ICONS: Record<string, LucideIcon> = { "/admin/email-outbox": Mail };
+const HREF_ICONS: Record<string, LucideIcon> = { "/admin/email-outbox": Mail, "/admin/ai-mcp": Sparkles };
 
 /** Sidebar groups (display only); unknown modules fall back to "Overview". */
 const GROUPS: { label: string; modules: ModuleKey[] }[] = [

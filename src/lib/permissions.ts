@@ -21,6 +21,7 @@ export const MODULES = {
   roles: { label: "Roles", group: "Administration", actions: ["view", "edit"] },
   settings: { label: "Settings", group: "Administration", actions: ["view", "edit"] },
   audit: { label: "Audit log", group: "Administration", actions: ["view"] },
+  ai_access: { label: "AI MCP", group: "Administration", actions: ["view", "manage"] },
 } as const;
 
 export type ModuleKey = keyof typeof MODULES;
@@ -52,6 +53,7 @@ export const NAV_ITEMS: NavItem[] = [
   { module: "approval_setup", href: "/admin/approval-workflows", label: "Approval workflows", section: "admin" },
   { module: "audit", href: "/admin/audit", label: "Audit log", section: "admin" },
   { module: "settings", href: "/admin/email-outbox", label: "Email outbox", section: "admin" },
+  { module: "ai_access", href: "/admin/ai-mcp", label: "AI MCP", section: "admin" },
   { module: "settings", href: "/settings", label: "Settings", section: "admin" },
 ];
 
